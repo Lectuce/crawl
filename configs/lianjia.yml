@@ -54,7 +54,7 @@ mock_server:
 close_reason:
   queue_timeout: 30
 
-scheduler: redis
+scheduler: memory
 filter: redis
 enable_ja3: false
 enable_priority_queue: true
@@ -75,7 +75,7 @@ enable_chrome_middleware: false
 enable_device_middleware: false
 enable_proxy_middleware: false
 enable_robots_txt_middleware: false
-enable_record_error_middleware: true
+enable_record_error_middleware: false
 
 enable_dump_pipeline: false
 enable_file_pipeline: false

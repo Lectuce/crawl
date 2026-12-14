@@ -4,14 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/lizongying/go-crawler-example/internal/lianjia"
 	"github.com/lizongying/go-crawler/pkg"
-	crawlerContext "github.com/lizongying/go-crawler/pkg/context"
-	"github.com/lizongying/go-crawler/pkg/request"
 	"github.com/temoto/robotstxt"
 )
 
@@ -80,34 +81,49 @@ func (m *LianjiaRobotsMiddleware) ensureLoaded() {
 		return
 	}
 
-	ctx := new(crawlerContext.Context)
 	robotsURL := fmt.Sprintf("%s/robots.txt", host)
-	resp, err := m.spider.Request(ctx, request.NewRequest().
-		SetUrl(robotsURL).
-		SetSkipMiddleware(true).
-		SetHeader("User-Agent", m.policy.UserAgent))
+	reqCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	httpReq, err := http.NewRequestWithContext(reqCtx, http.MethodGet, robotsURL, nil)
+	if err != nil {
+		m.loadErr = fmt.Errorf("build robots.txt request: %w", err)
+		m.logger.Error(m.loadErr)
+		return
+	}
+	if m.policy.UserAgent != "" {
+		httpReq.Header.Set("User-Agent", m.policy.UserAgent)
+	}
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(httpReq)
 	if err != nil {
 		m.loadErr = fmt.Errorf("fetch robots.txt: %w", err)
 		m.logger.Error(m.loadErr)
 		return
 	}
-	if resp == nil || resp.StatusCode() >= 400 {
-		code := 0
-		if resp != nil {
-			code = resp.StatusCode()
-		}
-		m.loadErr = fmt.Errorf("robots.txt status code %d", code)
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 400 {
+		m.loadErr = fmt.Errorf("robots.txt status code %d", resp.StatusCode)
 		m.logger.Error(m.loadErr)
 		return
 	}
 
-	robots, err := robotstxt.FromBytes(resp.BodyBytes())
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		m.loadErr = fmt.Errorf("read robots.txt: %w", err)
+		m.logger.Error(m.loadErr)
+		return
+	}
+
+	robots, err := robotstxt.FromBytes(body)
 	if err != nil {
 		m.loadErr = fmt.Errorf("parse robots.txt: %w", err)
 		m.logger.Error(m.loadErr)
 		return
 	}
-	m.rawRobots = resp.BodyStr()
+	m.rawRobots = string(body)
 	ua := m.policy.UserAgent
 	if ua == "" {
 		ua = "*"

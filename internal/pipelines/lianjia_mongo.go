@@ -9,6 +9,7 @@ import (
 	customItems "github.com/lizongying/go-crawler-example/internal/items"
 	"github.com/lizongying/go-crawler-example/internal/lianjia"
 	"github.com/lizongying/go-crawler/pkg"
+	crawlerContext "github.com/lizongying/go-crawler/pkg/context"
 )
 
 // LianjiaMongoPipeline archives raw HTML, validates required fields, writes houses/snapshots/outbox
@@ -95,7 +96,13 @@ func (p *LianjiaMongoPipeline) ProcessItem(item pkg.Item) error {
 
 	// Confirm filter key ONLY after MongoDB transaction commits successfully.
 	if payload.PendingFilter != "" && p.filter != nil {
-		if fErr := p.filter.Store(item.GetContext(), payload.PendingFilter); fErr != nil {
+		filterCtx := new(crawlerContext.Context).
+			WithCrawler(item.GetContext().GetCrawler()).
+			WithSpider(item.GetContext().GetSpider()).
+			WithJob(item.GetContext().GetJob()).
+			WithTask(item.GetContext().GetTask()).
+			WithRequest(new(crawlerContext.Request).WithContext(ctx))
+		if fErr := p.filter.Store(filterCtx, payload.PendingFilter); fErr != nil {
 			p.logger.Warn("filter store failed after tx commit:", fErr)
 		}
 	}

@@ -14,6 +14,7 @@ import (
 	customMw "github.com/lizongying/go-crawler-example/internal/middlewares"
 	customPl "github.com/lizongying/go-crawler-example/internal/pipelines"
 	"github.com/lizongying/go-crawler/pkg"
+	crawlerContext "github.com/lizongying/go-crawler/pkg/context"
 	"github.com/lizongying/go-crawler/pkg/request"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
@@ -98,6 +99,15 @@ func (s *Spider) RunCrawl(ctx pkg.Context, _ string) error {
 	s.mu.Lock()
 	s.tracker = newRunTracker(runID)
 	s.mu.Unlock()
+
+	if ctx.GetRequest() == nil {
+		ctx = new(crawlerContext.Context).
+			WithCrawler(ctx.GetCrawler()).
+			WithSpider(ctx.GetSpider()).
+			WithJob(ctx.GetJob()).
+			WithTask(ctx.GetTask()).
+			WithRequest(new(crawlerContext.Request).WithContext(context.Background()))
+	}
 
 	entryURL := strings.TrimRight(s.policy.Host, "/") + s.policy.EntryPath
 	s.logger.Infof("starting crawl_run=%s city=%s entry=%s", runID.Hex(), s.policy.CityCode, entryURL)
