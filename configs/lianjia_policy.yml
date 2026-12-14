@@ -1,0 +1,37 @@
+source: lianjia
+city_code: nn
+host: "https://nn.lianjia.com"
+entry_path: "/ershoufang/"
+user_agent: "LianjiaHouseResearchBot/1.0 (+https://nn.lianjia.com; low-rate)"
+rule_version: v1
+max_pages_per_shard: 100
+detail_ttl: 168h
+host_rps: 0.25
+daily_budget: 8000
+circuit_cooldown: 30m
+retry_max_times: 2
+strict_robots: true
+kill_switch: false
+city_enabled: true
+metrics_addr: ":9108"
+raw_ttl: 720h
+price_segments:
+  - p1
+  - p2
+  - p3
+  - p4
+  - p5
+  - p6
+  - p7
+  - p8
+  - p9
+  - p10
+  - p11
+area_segments:
+  - a1
+  - a2
+  - a3
+  - a4
+  - a5
+  - a6
+  - a7

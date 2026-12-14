@@ -4,3 +4,9 @@
 dev.yml
 prod.yml
 releases
+logs/
+tmp/
+*.exe
+lianjia_spider_linux
+*_files/
+/*.html

@@ -1,0 +1,89 @@
+env: prod
+bot_name: lianjia-house-crawler
+
+mongo_enable: true
+mongo:
+  example:
+    # Must point to a MongoDB Replica Set or Sharded Cluster for multi-document transactions.
+    # Override URI via secrets/environment in deployment rather than committing credentials.
+    uri: "mongodb://127.0.0.1:27017/?replicaSet=rs0"
+    database: "lianjia_crawler"
+
+redis_enable: true
+redis:
+  example:
+    addr: "127.0.0.1:6379"
+    password: ""
+    db: 0
+
+store:
+  - name: minio
+    type: minio
+    endpoint: "http://127.0.0.1:9000"
+    region: "us-east-1"
+    id: "minioadmin"
+    key: "minioadmin"
+    bucket: "lianjia-raw"
+
+log:
+  filename: "logs/spider_{name}.log"
+  long_file: false
+  level: info
+
+request:
+  concurrency: 1
+  interval: 4000
+  timeout: 20
+  ok_http_codes:
+    - 200
+    - 304
+  retry_max_times: 2
+  http_proto: "2.0"
+  header:
+    accept_encoding: "gzip, deflate, br"
+
+api:
+  enable: true
+  https: false
+  port: 8090
+  access_key: ""
+
+mock_server:
+  enable: false
+
+close_reason:
+  queue_timeout: 30
+
+scheduler: redis
+filter: redis
+enable_ja3: false
+enable_priority_queue: true
+enable_stats_middleware: true
+enable_dump_middleware: false
+enable_filter_middleware: true
+enable_http_middleware: true
+enable_retry_middleware: true
+enable_referrer_middleware: true
+referrer_policy: NoReferrerPolicy
+enable_cookie_middleware: true
+enable_url_middleware: true
+enable_compress_middleware: true
+enable_decode_middleware: true
+enable_redirect_middleware: true
+redirect_max_times: 3
+enable_chrome_middleware: false
+enable_device_middleware: false
+enable_proxy_middleware: false
+enable_robots_txt_middleware: false
+enable_record_error_middleware: true
+
+enable_dump_pipeline: false
+enable_file_pipeline: false
+enable_image_pipeline: false
+enable_filter_pipeline: false
+enable_none_pipeline: false
+enable_csv_pipeline: false
+enable_json_lines_pipeline: false
+enable_mongo_pipeline: false
+enable_mysql_pipeline: false
+enable_kafka_pipeline: false
