@@ -6,20 +6,20 @@ mongo:
   example:
     # Must point to a MongoDB Replica Set or Sharded Cluster for multi-document transactions.
     # Override URI via secrets/environment in deployment rather than committing credentials.
-    uri: "mongodb://127.0.0.1:27017/?replicaSet=rs0"
+    uri: "mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true"
     database: "lianjia_crawler"
 
 redis_enable: true
 redis:
   example:
-    addr: "127.0.0.1:6379"
+    addr: "127.0.0.1:16379"
     password: ""
     db: 0
 
 store:
   - name: minio
     type: minio
-    endpoint: "http://127.0.0.1:9000"
+    endpoint: "http://127.0.0.1:19000"
     region: "us-east-1"
     id: "minioadmin"
     key: "minioadmin"
