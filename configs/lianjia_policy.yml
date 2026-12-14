@@ -2,7 +2,7 @@ source: lianjia
 city_code: nn
 host: "https://nn.lianjia.com"
 entry_path: "/ershoufang/"
-user_agent: "LianjiaHouseResearchBot/1.0 (+https://nn.lianjia.com; low-rate)"
+user_agent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 rule_version: v1
 max_pages_per_shard: 100
 detail_ttl: 168h
