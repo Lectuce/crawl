@@ -3,8 +3,14 @@ package middlewares
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -12,6 +18,7 @@ import (
 	"github.com/lizongying/go-crawler/pkg"
 	"github.com/lizongying/go-crawler/pkg/request"
 	"github.com/lizongying/go-crawler/pkg/response"
+	"github.com/lizongying/go-crawler/pkg/spider"
 )
 
 type noopLogger struct{}
@@ -109,5 +116,68 @@ func TestGateKillSwitchBlocksRequests(t *testing.T) {
 	err := gate.ProcessRequest(nil, request.NewRequest().SetUrl("https://nn.lianjia.com/ershoufang/"))
 	if !errors.Is(err, pkg.ErrIgnoreRequest) || !errors.Is(err, ErrKillSwitchActive) {
 		t.Fatalf("expected ErrKillSwitchActive, got %v", err)
+	}
+}
+
+func TestSessionProxyAndUserAgent(t *testing.T) {
+	const target = "http://listing.invalid"
+	var robotUA atomic.Value
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.String() != target+"/robots.txt" {
+			t.Errorf("unexpected proxied request: %s", r.URL)
+		}
+		robotUA.Store(r.UserAgent())
+		fmt.Fprintln(w, "User-agent: *\nDisallow: /private")
+	}))
+	defer relay.Close()
+	var lookups atomic.Int32
+	pool := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lookups.Add(1)
+		fmt.Fprintf(w, `{"proxy":%q}`, strings.TrimPrefix(relay.URL, "http://"))
+	}))
+	defer pool.Close()
+	path := filepath.Join(t.TempDir(), "policy.yml")
+	if err := os.WriteFile(path, []byte("user_agents: [test-bot-a, test-bot-b]\nproxy_pool_url: "+pool.URL+"/get/\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	policy, err := lianjia.LoadPolicyConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if policy.UserAgent != "test-bot-a" && policy.UserAgent != "test-bot-b" {
+		t.Fatalf("unexpected UA: %s", policy.UserAgent)
+	}
+	proxy := lianjia.NewSessionProxy(policy.ProxyPoolURL)
+	gate := NewLianjiaGateMiddleware(policy, NewCircuitState(nil), proxy)
+	for range 2 {
+		req := request.NewRequest().SetUrl(target + "/list")
+		if err := gate.ProcessRequest(nil, req); err != nil {
+			t.Fatal(err)
+		}
+		if req.IsProxyEnable() == nil || !*req.IsProxyEnable() || req.GetProxy().String() != relay.URL || req.GetHeader("User-Agent") != policy.UserAgent {
+			t.Fatal("request did not use the selected proxy and UA")
+		}
+	}
+	base, err := spider.NewBaseSpider(noopLogger{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	robots := NewLianjiaRobotsMiddleware(policy, proxy).FromSpider(base.SetHost(target))
+	err = robots.ProcessRequest(nil, request.NewRequest().SetUrl(target+"/private"))
+	if !errors.Is(err, pkg.ErrNotAllowRequest) || robotUA.Load() != policy.UserAgent || lookups.Load() != 1 {
+		t.Fatalf("robots check: err=%v UA=%v pool lookups=%d", err, robotUA.Load(), lookups.Load())
+	}
+}
+
+func TestProxyPoolFailureStopsRequest(t *testing.T) {
+	pool := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"proxy":"missing-port"}`)
+	}))
+	defer pool.Close()
+	gate := NewLianjiaGateMiddleware(lianjia.DefaultPolicyConfig(), NewCircuitState(nil), lianjia.NewSessionProxy(pool.URL))
+	gate.logger = noopLogger{}
+	err := gate.ProcessRequest(nil, request.NewRequest().SetUrl("https://listing.invalid/list"))
+	if !errors.Is(err, pkg.ErrIgnoreRequest) {
+		t.Fatalf("expected request to stop on pool failure, got %v", err)
 	}
 }

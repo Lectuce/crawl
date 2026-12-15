@@ -1,9 +1,6 @@
 package static
 
-import (
-	"embed"
-	_ "embed"
-)
+import "embed"
 
 //go:embed devices.csv
 var Devices []byte
@@ -14,7 +11,7 @@ var Cert []byte
 //go:embed tls/key.pem
 var Key []byte
 
-//go:embed statics
+// Statics is retained for compatibility and contains no files.
 var Statics embed.FS
 
 //go:embed html

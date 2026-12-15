@@ -24,6 +24,7 @@ type LianjiaRobotsMiddleware struct {
 	spider    pkg.Spider
 	logger    pkg.Logger
 	policy    *lianjia.PolicyConfig
+	proxy     *lianjia.SessionProxy
 	mu        sync.RWMutex
 	group     *robotstxt.Group
 	loadErr   error
@@ -31,8 +32,8 @@ type LianjiaRobotsMiddleware struct {
 	rawRobots string
 }
 
-func NewLianjiaRobotsMiddleware(policy *lianjia.PolicyConfig) *LianjiaRobotsMiddleware {
-	return &LianjiaRobotsMiddleware{policy: policy}
+func NewLianjiaRobotsMiddleware(policy *lianjia.PolicyConfig, proxy *lianjia.SessionProxy) *LianjiaRobotsMiddleware {
+	return &LianjiaRobotsMiddleware{policy: policy, proxy: proxy}
 }
 
 func (m *LianjiaRobotsMiddleware) Start(ctx context.Context, spider pkg.Spider) error {
@@ -96,6 +97,18 @@ func (m *LianjiaRobotsMiddleware) ensureLoaded() {
 	}
 
 	client := &http.Client{Timeout: 10 * time.Second}
+	proxy, err := m.proxy.URL(reqCtx)
+	if err != nil {
+		m.loadErr = err
+		m.logger.Error(err)
+		return
+	}
+	if proxy != nil {
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.Proxy = http.ProxyURL(proxy)
+		defer transport.CloseIdleConnections()
+		client.Transport = transport
+	}
 	resp, err := client.Do(httpReq)
 	if err != nil {
 		m.loadErr = fmt.Errorf("fetch robots.txt: %w", err)

@@ -1,7 +1,11 @@
 package lianjia
 
 import (
+	"fmt"
+	"math/rand"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -14,6 +18,9 @@ type PolicyConfig struct {
 	Host             string        `yaml:"host"`
 	EntryPath        string        `yaml:"entry_path"`
 	UserAgent        string        `yaml:"user_agent"`
+	UserAgents       []string      `yaml:"user_agents"`
+	UserAgentsFile   string        `yaml:"user_agents_file"`
+	ProxyPoolURL     string        `yaml:"proxy_pool_url"`
 	RuleVersion      string        `yaml:"rule_version"`
 	MaxPagesPerShard int           `yaml:"max_pages_per_shard"`
 	DetailTTL        time.Duration `yaml:"detail_ttl"`
@@ -21,6 +28,7 @@ type PolicyConfig struct {
 	DailyBudget      int64         `yaml:"daily_budget"`
 	CircuitCooldown  time.Duration `yaml:"circuit_cooldown"`
 	RetryMaxTimes    uint8         `yaml:"retry_max_times"`
+	EnableRobots     bool          `yaml:"enable_robots"`
 	StrictRobots     bool          `yaml:"strict_robots"`
 	KillSwitch       bool          `yaml:"kill_switch"`
 	CityEnabled      bool          `yaml:"city_enabled"`
@@ -77,6 +85,25 @@ func LoadPolicyConfig(path string) (*PolicyConfig, error) {
 	}
 	if err := yaml.Unmarshal(data, cfg); err != nil {
 		return nil, err
+	}
+	if cfg.UserAgentsFile != "" {
+		file := cfg.UserAgentsFile
+		if !filepath.IsAbs(file) {
+			file = filepath.Join(filepath.Dir(path), file)
+		}
+		groups, err := loadWeightedUserAgents(file)
+		if err != nil {
+			return nil, fmt.Errorf("user_agents_file %q: %w", file, err)
+		}
+		group := groups[rand.Intn(len(groups))]
+		cfg.UserAgent = strings.TrimSpace(cfg.UserAgent + " " + group[rand.Intn(len(group))])
+	} else if len(cfg.UserAgents) > 0 {
+		for i, ua := range cfg.UserAgents {
+			if strings.TrimSpace(ua) == "" || strings.ContainsAny(ua, "\r\n") {
+				return nil, fmt.Errorf("invalid user_agents entry at index %d", i)
+			}
+		}
+		cfg.UserAgent = cfg.UserAgents[rand.Intn(len(cfg.UserAgents))]
 	}
 	if cfg.MaxPagesPerShard <= 0 {
 		cfg.MaxPagesPerShard = 100

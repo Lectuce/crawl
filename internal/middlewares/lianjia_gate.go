@@ -111,12 +111,14 @@ type LianjiaGateMiddleware struct {
 	rdb     *redis.Client
 	circuit *CircuitState
 	limiter *rate.Limiter
+	proxy   *lianjia.SessionProxy
 }
 
-func NewLianjiaGateMiddleware(policy *lianjia.PolicyConfig, circuit *CircuitState) *LianjiaGateMiddleware {
+func NewLianjiaGateMiddleware(policy *lianjia.PolicyConfig, circuit *CircuitState, proxy *lianjia.SessionProxy) *LianjiaGateMiddleware {
 	return &LianjiaGateMiddleware{
 		policy:  policy,
 		circuit: circuit,
+		proxy:   proxy,
 	}
 }
 
@@ -202,6 +204,14 @@ func (m *LianjiaGateMiddleware) ProcessRequest(ctx pkg.Context, req pkg.Request)
 
 	if m.policy.UserAgent != "" && req.GetHeader("User-Agent") == "" {
 		req.SetHeader("User-Agent", m.policy.UserAgent)
+	}
+	proxy, err := m.proxy.URL(reqCtx)
+	if err != nil {
+		m.logger.Error("proxy pool lookup failed:", err)
+		return errors.Join(pkg.ErrIgnoreRequest, err)
+	}
+	if proxy != nil {
+		req.SetProxy(proxy.String())
 	}
 	return nil
 }

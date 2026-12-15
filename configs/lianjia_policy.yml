@@ -3,6 +3,10 @@ city_code: nn
 host: "https://nn.lianjia.com"
 entry_path: "/ershoufang/"
 user_agent: "LianjiaHouseResearchBot/1.0 (+https://nn.lianjia.com; low-rate)"
+# Append one weighted browser UA to user_agent when this policy is loaded.
+user_agents_file: fake_useragent.json
+# External proxy_pool API. Select an HTTPS-capable relay once. Set to "" to disable.
+proxy_pool_url: "http://127.0.0.1:5010/get/?type=https"
 rule_version: v1
 max_pages_per_shard: 100
 detail_ttl: 168h
@@ -10,7 +14,8 @@ host_rps: 0.25
 daily_budget: 8000
 circuit_cooldown: 30m
 retry_max_times: 2
-strict_robots: true
+enable_robots: false
+strict_robots: true # Block on fetch or parse failure when enable_robots is true.
 kill_switch: false
 city_enabled: true
 metrics_addr: ":9108"
