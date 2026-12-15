@@ -26,6 +26,7 @@ type LianjiaClassifierMiddleware struct {
 	circuit  *CircuitState
 	rawStore *lianjia.RawStore
 	repo     *lianjia.MongoRepo
+	proxy    *lianjia.SessionProxy
 }
 
 func NewLianjiaClassifierMiddleware(policy *lianjia.PolicyConfig, circuit *CircuitState, rawStore *lianjia.RawStore, repo *lianjia.MongoRepo) *LianjiaClassifierMiddleware {
@@ -35,6 +36,12 @@ func NewLianjiaClassifierMiddleware(policy *lianjia.PolicyConfig, circuit *Circu
 		rawStore: rawStore,
 		repo:     repo,
 	}
+}
+
+// WithProxy attaches the SessionProxy so dead or blocked relays are invalidated for retry rotation.
+func (m *LianjiaClassifierMiddleware) WithProxy(proxy *lianjia.SessionProxy) *LianjiaClassifierMiddleware {
+	m.proxy = proxy
+	return m
 }
 
 func (m *LianjiaClassifierMiddleware) Start(ctx context.Context, spider pkg.Spider) error {
@@ -73,8 +80,11 @@ func (m *LianjiaClassifierMiddleware) ProcessResponse(_ pkg.Context, resp pkg.Re
 		pageType = "unknown"
 	}
 
-	// Network-level failure (no HTTP response received): apply bounded exponential backoff before RetryMiddleware.
+	// Network-level failure (no HTTP response received): invalidate cached proxy and apply bounded exponential backoff before RetryMiddleware.
 	if resp.GetResponse() == nil {
+		if m.proxy != nil {
+			m.proxy.Invalidate(req.GetProxy())
+		}
 		lianjia.GetMetrics().IncRequest(m.policy.CityCode, pageType, "network_error", dur)
 		m.prepareTransientRetry(req, "network_error")
 		return nil
@@ -96,6 +106,9 @@ func (m *LianjiaClassifierMiddleware) ProcessResponse(_ pkg.Context, resp pkg.Re
 		return nil
 
 	case lianjia.PageForbidden, lianjia.PageRateLimited, lianjia.PageVerification:
+		if m.proxy != nil {
+			m.proxy.Invalidate(req.GetProxy())
+		}
 		req.SetRetryMaxTimes(&zero)
 		if m.circuit != nil {
 			m.circuit.Trip(context.Background(), host, m.policy.CircuitCooldown, string(cls))

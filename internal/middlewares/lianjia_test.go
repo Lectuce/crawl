@@ -181,3 +181,43 @@ func TestProxyPoolFailureStopsRequest(t *testing.T) {
 		t.Fatalf("expected request to stop on pool failure, got %v", err)
 	}
 }
+
+func TestSessionProxyRotatesOnNetworkError(t *testing.T) {
+	var seq atomic.Int32
+	pool := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := seq.Add(1)
+		fmt.Fprintf(w, `{"proxy":"http://127.0.0.1:%d"}`, 18080+n)
+	}))
+	defer pool.Close()
+
+	policy := lianjia.DefaultPolicyConfig()
+	policy.RetryMaxTimes = 0
+	proxy := lianjia.NewSessionProxy(pool.URL + "/get/?type=https")
+	gate := NewLianjiaGateMiddleware(policy, NewCircuitState(nil), proxy)
+	gate.logger = noopLogger{}
+	classifier := NewLianjiaClassifierMiddleware(policy, NewCircuitState(nil), nil, nil).WithProxy(proxy)
+	classifier.logger = noopLogger{}
+
+	req1 := request.NewRequest().SetUrl("https://nn.lianjia.com/ershoufang/")
+	if err := gate.ProcessRequest(nil, req1); err != nil {
+		t.Fatal(err)
+	}
+	if got := req1.GetProxy().String(); got != "http://127.0.0.1:18081" {
+		t.Fatalf("expected first proxy, got %s", got)
+	}
+
+	// Simulate network failure (GetResponse() == nil)
+	netErrResp := new(response.Response)
+	netErrResp.SetRequest(req1)
+	if err := classifier.ProcessResponse(nil, netErrResp); err != nil {
+		t.Fatal(err)
+	}
+
+	req2 := request.NewRequest().SetUrl("https://nn.lianjia.com/ershoufang/")
+	if err := gate.ProcessRequest(nil, req2); err != nil {
+		t.Fatal(err)
+	}
+	if got := req2.GetProxy().String(); got != "http://127.0.0.1:18082" {
+		t.Fatalf("expected rotated proxy after network error, got %s", got)
+	}
+}

@@ -74,6 +74,11 @@ func LoadPolicyConfig(path string) (*PolicyConfig, error) {
 		path = os.Getenv("LIANJIA_POLICY_FILE")
 	}
 	if path == "" {
+		if _, err := os.Stat("configs/lianjia_policy.yml"); err == nil {
+			path = "configs/lianjia_policy.yml"
+		}
+	}
+	if path == "" {
 		return cfg, nil
 	}
 	data, err := os.ReadFile(path)

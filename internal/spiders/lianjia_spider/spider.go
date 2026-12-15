@@ -606,7 +606,7 @@ func NewSpider(baseSpider pkg.Spider) (pkg.Spider, error) {
 		pkg.WithRequestRate("*", interval, 1),
 		pkg.WithRequestRate("nn.lianjia.com", interval, 1),
 		pkg.WithMiddleware(customMw.NewLianjiaGateMiddleware(policy, circuit, proxy), 5),
-		pkg.WithMiddleware(customMw.NewLianjiaClassifierMiddleware(policy, circuit, nil, nil), 15),
+		pkg.WithMiddleware(customMw.NewLianjiaClassifierMiddleware(policy, circuit, nil, nil).WithProxy(proxy), 15),
 		pkg.WithPipeline(customPl.NewLianjiaMongoPipeline(policy, nil, nil), 110),
 	}
 	if policy.EnableRobots {

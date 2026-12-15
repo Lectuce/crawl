@@ -76,3 +76,19 @@ func (p *SessionProxy) URL(ctx context.Context) (*url.URL, error) {
 	p.relay = u
 	return u, nil
 }
+
+// Invalidate clears the cached relay if it matches bad (or unconditionally when bad is nil)
+// so the next URL call fetches a fresh proxy from the pool.
+func (p *SessionProxy) Invalidate(bad *url.URL) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.relay == nil {
+		return
+	}
+	if bad == nil || p.relay.String() == bad.String() {
+		p.relay = nil
+	}
+}
