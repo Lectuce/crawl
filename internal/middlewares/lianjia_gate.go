@@ -154,7 +154,7 @@ func (m *LianjiaGateMiddleware) ProcessRequest(ctx pkg.Context, req pkg.Request)
 	}
 
 	reqCtx := req.RequestContext()
-	if reqCtx == nil {
+	if reqCtx == nil || reqCtx.Err() != nil {
 		reqCtx = context.Background()
 	}
 
@@ -205,7 +205,9 @@ func (m *LianjiaGateMiddleware) ProcessRequest(ctx pkg.Context, req pkg.Request)
 	if m.policy.UserAgent != "" && req.GetHeader("User-Agent") == "" {
 		req.SetHeader("User-Agent", m.policy.UserAgent)
 	}
-	proxy, err := m.proxy.URL(reqCtx)
+	proxyCtx, cancel := context.WithTimeout(reqCtx, 8*time.Second)
+	proxy, err := m.proxy.URL(proxyCtx)
+	cancel()
 	if err != nil {
 		m.logger.Error("proxy pool lookup failed:", err)
 		return errors.Join(pkg.ErrIgnoreRequest, err)

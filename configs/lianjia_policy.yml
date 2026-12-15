@@ -4,7 +4,7 @@ host: "https://nn.lianjia.com"
 entry_path: "/ershoufang/"
 user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 # Append one weighted browser UA to user_agent when this policy is loaded.
-user_agents_file: fake_useragent.json
+# user_agents_file: fake_useragent.json
 # External proxy_pool API. Select an HTTPS-capable relay once. Set to "" to disable.
 proxy_pool_url: "http://127.0.0.1:5010/get/?type=https"
 rule_version: v1

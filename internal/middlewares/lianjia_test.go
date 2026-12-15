@@ -221,3 +221,26 @@ func TestSessionProxyRotatesOnNetworkError(t *testing.T) {
 		t.Fatalf("expected rotated proxy after network error, got %s", got)
 	}
 }
+
+func TestGateResetsCancelledContextOnRetry(t *testing.T) {
+	pool := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"proxy":"http://127.0.0.1:18081"}`)
+	}))
+	defer pool.Close()
+
+	policy := lianjia.DefaultPolicyConfig()
+	gate := NewLianjiaGateMiddleware(policy, NewCircuitState(nil), lianjia.NewSessionProxy(pool.URL+"/get/?type=https"))
+	gate.logger = noopLogger{}
+
+	expiredCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	req := request.NewRequest().SetUrl("https://nn.lianjia.com/ershoufang/")
+	req.WithRequestContext(expiredCtx)
+
+	if err := gate.ProcessRequest(nil, req); err != nil {
+		t.Fatalf("expected gate to recover cancelled retry context, got %v", err)
+	}
+	if req.RequestContext().Err() != nil {
+		t.Fatalf("expected fresh non-cancelled request context, got %v", req.RequestContext().Err())
+	}
+}

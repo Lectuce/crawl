@@ -33,7 +33,7 @@ log:
 request:
   concurrency: 1
   interval: 4000
-  timeout: 20
+  timeout: 45
   ok_http_codes:
     - 200
     - 304

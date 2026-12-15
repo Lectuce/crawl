@@ -106,8 +106,13 @@ func (m *LianjiaClassifierMiddleware) ProcessResponse(_ pkg.Context, resp pkg.Re
 		return nil
 
 	case lianjia.PageForbidden, lianjia.PageRateLimited, lianjia.PageVerification:
-		if m.proxy != nil {
+		if m.proxy != nil && req.GetProxy() != nil {
 			m.proxy.Invalidate(req.GetProxy())
+			if req.GetRetryTimes() < m.policy.RetryMaxTimes {
+				m.logger.Warn("proxied request blocked, rotating proxy", "classification:", cls, "url:", finalURL, "retry:", req.GetRetryTimes()+1)
+				m.prepareTransientRetry(req, string(cls))
+				return nil
+			}
 		}
 		req.SetRetryMaxTimes(&zero)
 		if m.circuit != nil {
@@ -155,7 +160,7 @@ func (m *LianjiaClassifierMiddleware) prepareTransientRetry(req pkg.Request, rea
 	wait := backoff + jitter
 
 	ctx := req.RequestContext()
-	if ctx == nil {
+	if ctx == nil || ctx.Err() != nil {
 		ctx = context.Background()
 	}
 	select {
